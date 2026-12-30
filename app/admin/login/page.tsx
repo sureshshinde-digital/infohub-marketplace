@@ -6,7 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [setup,setSetup] = useState(false);\n  const [notAdmin,setNotAdmin] = useState(false);\n  useEffect(() => { const q = new URLSearchParams(window.location.search); setSetup(q.get("setup")==="required"); setNotAdmin(q.get("error")==="not-admin"); }, []);
+  const [setup,setSetup] = useState(false);
+  const [notAdmin,setNotAdmin] = useState(false);
+  useEffect(() => { const q = new URLSearchParams(window.location.search); setSetup(q.get("setup")==="required"); setNotAdmin(q.get("error")==="not-admin"); }, []);
   const [email,setEmail] = useState("");
   const [password,setPassword] = useState("");
   const [error,setError] = useState("");
