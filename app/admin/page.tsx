@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Status="published"|"draft"|"archived";
 type Report={id:string;title:string;category:string;price_usd:number;status:Status;updated_at:string;pdf_path:string|null};
-const categories=["Healthcare & Life Sciences","Information Technology","Automotive & Transportation","Chemicals & Materials","Energy & Power","Food & Agriculture","Construction & Infrastructure","Banking & Financial Services","Consumer Goods & Retail","Aerospace & Defense"];
+const categories=["Artificial Intelligence & Tech","Healthcare & Pharma","Renewable Energy & CleanTech","FinTech & Banking","E-Commerce & Retail","Automotive & EV Mobility","Food & Beverage","Telecommunications & 5G","Aerospace & Defense","Real Estate & Construction"];
 const pretty=(s:Status)=>s.charAt(0).toUpperCase()+s.slice(1);
 const slugify=(s:string)=>s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 
