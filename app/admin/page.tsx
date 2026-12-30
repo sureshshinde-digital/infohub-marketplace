@@ -1,45 +1,88 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Search, Plus, LayoutDashboard, FileText, ShoppingBag, Settings, Eye, EyeOff, Archive, MoreHorizontal, ArrowUpRight, X } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Search, Plus, LayoutDashboard, FileText, ShoppingBag, Settings, Eye, EyeOff, Archive, ArrowUpRight, X, Upload, LogOut, RefreshCw } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
-type Report = { id:number; title:string; category:string; price:number; status:"Published"|"Draft"|"Archived"; updated:string };
-const initial:Report[] = [
- {id:1,title:"Global Digital Health Market",category:"Healthcare & Life Sciences",price:39,status:"Published",updated:"Today"},
- {id:2,title:"Artificial Intelligence in Enterprise Market",category:"Information Technology",price:49,status:"Published",updated:"Today"},
- {id:3,title:"Global Battery Energy Storage Market",category:"Energy & Power",price:39,status:"Draft",updated:"Yesterday"},
- {id:4,title:"Electric Vehicle Components Market",category:"Automotive & Transportation",price:45,status:"Archived",updated:"Dec 24"}
-];
+type Status="published"|"draft"|"archived";
+type Report={id:string;title:string;category:string;price_usd:number;status:Status;updated_at:string;pdf_path:string|null};
 const categories=["Healthcare & Life Sciences","Information Technology","Automotive & Transportation","Chemicals & Materials","Energy & Power","Food & Agriculture","Construction & Infrastructure","Banking & Financial Services","Consumer Goods & Retail","Aerospace & Defense"];
+const pretty=(s:Status)=>s.charAt(0).toUpperCase()+s.slice(1);
+const slugify=(s:string)=>s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 
 export default function AdminPage(){
- const [reports,setReports]=useState(initial);
+ const router=useRouter();
+ const [reports,setReports]=useState<Report[]>([]);
  const [query,setQuery]=useState("");
  const [filter,setFilter]=useState("All");
  const [showForm,setShowForm]=useState(false);
  const [title,setTitle]=useState("");
  const [category,setCategory]=useState(categories[0]);
  const [price,setPrice]=useState("39");
- const [notice,setNotice]=useState("Preview mode · Changes are held in this browser session only.");
- const filtered=useMemo(()=>reports.filter(r=>(filter==="All"||r.status===filter)&&r.title.toLowerCase().includes(query.toLowerCase())),[reports,filter,query]);
- const published=reports.filter(r=>r.status==="Published").length;
- function changeStatus(id:number,status:Report["status"]){setReports(old=>old.map(r=>r.id===id?{...r,status,updated:"Just now"}:r));setNotice("Preview updated. Connect the database to save changes permanently.");}
- function addReport(e:React.FormEvent){e.preventDefault();if(!title.trim())return;setReports(old=>[{id:Math.max(0,...old.map(r=>r.id))+1,title:title.trim(),category,price:Number(price)||0,status:"Draft",updated:"Just now"},...old]);setTitle("");setPrice("39");setShowForm(false);setFilter("All");setNotice("Report added as a draft in preview mode.");}
+ const [description,setDescription]=useState("");
+ const [pdf,setPdf]=useState<File|null>(null);
+ const [notice,setNotice]=useState("Connecting to your INFOHUB database…");
+ const [busy,setBusy]=useState(false);
+ const [loading,setLoading]=useState(true);
+ const [userEmail,setUserEmail]=useState("");
+ const supabase=useMemo(()=>createClient(),[]);
+ async function loadReports(){
+  setLoading(true);
+  const {data,error}=await supabase.from("reports").select("id,title,category,price_usd,status,updated_at,pdf_path").order("updated_at",{ascending:false});
+  if(error)setNotice("Database error: "+error.message+" — check that supabase/schema.sql has been run.");
+  else {setReports((data||[]) as Report[]);setNotice("Connected to Supabase. Report changes are saved to your database.");}
+  setLoading(false);
+ }
+ useEffect(()=>{let alive=true;(async()=>{const {data}=await supabase.auth.getUser();if(alive)setUserEmail(data.user?.email||"");await loadReports();})();return()=>{alive=false;};},[supabase]);
+ const filtered=useMemo(()=>reports.filter(r=>(filter==="All"||pretty(r.status)===filter)&&r.title.toLowerCase().includes(query.toLowerCase())),[reports,filter,query]);
+ const published=reports.filter(r=>r.status==="published").length;
+ async function changeStatus(id:string,status:Status){
+  const target=reports.find(r=>r.id===id);if(!target)return;
+  if(status==="published"&&published>=12&&target.status!=="published"){setNotice("You already have 12 published reports. Unpublish or archive one first.");return;}
+  setBusy(true);const {error}=await supabase.from("reports").update({status}).eq("id",id);
+  if(error)setNotice("Could not update report: "+error.message);else{setNotice("Report status saved.");await loadReports();}
+  setBusy(false);
+ }
+ async function addReport(e:FormEvent){
+  e.preventDefault();if(!title.trim())return;
+  if(pdf&&(pdf.type!=="application/pdf"&&!pdf.name.toLowerCase().endsWith(".pdf"))){setNotice("Please select a PDF file.");return;}
+  if(pdf&&pdf.size>50*1024*1024){setNotice("PDF must be 50 MB or smaller.");return;}
+  setBusy(true);setNotice("Saving report…");
+  try{
+   let pdfPath:string|null=null;
+   if(pdf){
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!user)throw new Error("Your session expired. Please sign in again.");
+    pdfPath=user.id+"/"+crypto.randomUUID()+".pdf";
+    const {error:uploadError}=await supabase.storage.from("report-pdfs").upload(pdfPath,pdf,{contentType:"application/pdf",upsert:false});
+    if(uploadError)throw uploadError;
+   }
+   const base=slugify(title)||"market-report";
+   const {data:existing}=await supabase.from("reports").select("id").eq("slug",base).maybeSingle();
+   const slug=existing?base+"-"+Date.now().toString(36):base;
+   const {error}=await supabase.from("reports").insert({title:title.trim(),slug,category,description,price_usd:Number(price),status:"draft",pdf_path:pdfPath});
+   if(error)throw error;
+   setTitle("");setDescription("");setPrice("39");setPdf(null);setShowForm(false);setFilter("All");setNotice("Report saved as a draft.");await loadReports();
+  }catch(err){setNotice("Could not save report: "+(err instanceof Error?err.message:"Unknown error"));}
+  finally{setBusy(false);}
+ }
+ async function signOut(){await supabase.auth.signOut();router.replace("/admin/login");router.refresh();}
  return <main className="admin-shell">
-  <aside className="admin-sidebar"><a className="admin-brand" href="/"><span>I</span><b>INFOHUB<small>ADMIN CONSOLE</small></b></a><div className="admin-nav-label">WORKSPACE</div><a className="admin-nav active" href="/admin"><LayoutDashboard size={17}/> Overview</a><a className="admin-nav" href="#reports"><FileText size={17}/> Reports <span>{reports.length}</span></a><a className="admin-nav" href="#sales"><ShoppingBag size={17}/> Sales</a><div className="admin-nav-label admin-bottom-label">CONFIGURATION</div><a className="admin-nav" href="#settings"><Settings size={17}/> Settings</a><div className="admin-user"><div className="admin-avatar">IH</div><div><b>Workspace owner</b><small>INFOHUB Admin</small></div></div></aside>
+  <aside className="admin-sidebar"><a className="admin-brand" href="/"><span>I</span><b>INFOHUB<small>ADMIN CONSOLE</small></b></a><div className="admin-nav-label">WORKSPACE</div><a className="admin-nav active" href="/admin"><LayoutDashboard size={17}/> Overview</a><a className="admin-nav" href="#reports"><FileText size={17}/> Reports <span>{reports.length}</span></a><a className="admin-nav" href="#sales"><ShoppingBag size={17}/> Sales</a><div className="admin-nav-label admin-bottom-label">CONFIGURATION</div><a className="admin-nav" href="#settings"><Settings size={17}/> Settings</a><button className="admin-nav admin-signout" onClick={signOut}><LogOut size={17}/> Sign out</button><div className="admin-user"><div className="admin-avatar">IH</div><div><b>{userEmail||"INFOHUB Admin"}</b><small>Administrator</small></div></div></aside>
   <section className="admin-main"><header className="admin-top"><div><span className="admin-crumb">Workspace /</span> Overview</div><a href="/" target="_blank">View website <ArrowUpRight size={14}/></a></header>
    <div className="admin-content"><div className="admin-welcome"><div><div className="admin-kicker">CONTROL CENTER</div><h1>Good evening.</h1><p>Manage your research catalogue and keep your marketplace up to date.</p></div><button className="admin-add" onClick={()=>setShowForm(true)}><Plus size={17}/> Add new report</button></div>
    <div className="admin-notice"><span/> {notice}</div>
-   <div className="admin-stats"><div><span>ALL REPORTS</span><b>{reports.length.toString().padStart(2,"0")}</b><small>In your catalogue</small></div><div><span>LIVE ON WEBSITE</span><b>{published.toString().padStart(2,"0")} <i>/ 12</i></b><small>Publishing capacity</small></div><div><span>DRAFTS</span><b>{reports.filter(r=>r.status==="Draft").length.toString().padStart(2,"0")}</b><small>Not visible to visitors</small></div><div><span>TOTAL SALES</span><b>—</b><small>Available after payment setup</small></div></div>
+   <div className="admin-stats"><div><span>ALL REPORTS</span><b>{reports.length.toString().padStart(2,"0")}</b><small>In your catalogue</small></div><div><span>LIVE ON WEBSITE</span><b>{published.toString().padStart(2,"0")} <i>/ 12</i></b><small>Publishing capacity</small></div><div><span>DRAFTS</span><b>{reports.filter(r=>r.status==="draft").length.toString().padStart(2,"0")}</b><small>Not visible to visitors</small></div><div><span>TOTAL SALES</span><b>—</b><small>Available after payment setup</small></div></div>
    <section className="admin-panel" id="reports"><div className="admin-panel-head"><div><h2>Research catalogue</h2><p>Publish, organise and rotate the reports on your storefront.</p></div><button className="admin-add secondary" onClick={()=>setShowForm(true)}><Plus size={15}/> Add report</button></div>
-   <div className="admin-toolbar"><div className="admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search reports..."/></div><div className="admin-filters">{["All","Published","Draft","Archived"].map(f=><button key={f} className={filter===f?"selected":""} onClick={()=>setFilter(f)}>{f}</button>)}</div></div>
-   <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REPORT</th><th>INDUSTRY</th><th>PRICE</th><th>STATUS</th><th>UPDATED</th><th>ACTIONS</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id}><td><div className="admin-report-name"><span className="admin-file"><FileText size={17}/></span><b>{r.title}</b></div></td><td>{r.category}</td><td className="admin-price">${r.price}</td><td><span className={"status status-"+r.status.toLowerCase()}>{r.status}</span></td><td>{r.updated}</td><td><div className="admin-actions">{r.status==="Published"?<button title="Unpublish" onClick={()=>changeStatus(r.id,"Draft")}><EyeOff size={16}/></button>:<button title="Publish" onClick={()=>changeStatus(r.id,"Published")}><Eye size={16}/></button>}{r.status!=="Archived"&&<button title="Archive" onClick={()=>changeStatus(r.id,"Archived")}><Archive size={16}/></button>}<button title="More actions" onClick={()=>setNotice("More report actions will be available after backend setup.")}><MoreHorizontal size={17}/></button></div></td></tr>)}</tbody></table>{filtered.length===0&&<div className="admin-empty">No reports match this view.</div>}</div>
-   <div className="admin-table-foot">Showing {filtered.length} of {reports.length} reports <span>Maximum 12 reports recommended live at one time.</span></div>
+   <div className="admin-toolbar"><div className="admin-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search reports..."/></div><div className="admin-filters">{["All","Published","Draft","Archived"].map(f=><button key={f} className={filter===f?"selected":""} onClick={()=>setFilter(f)}>{f}</button>)}</div><button className="admin-refresh" onClick={loadReports} title="Refresh"><RefreshCw size={15}/></button></div>
+   <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>REPORT</th><th>INDUSTRY</th><th>PRICE</th><th>STATUS</th><th>UPDATED</th><th>PDF</th><th>ACTIONS</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id}><td><div className="admin-report-name"><span className="admin-file"><FileText size={17}/></span><b>{r.title}</b></div></td><td>{r.category}</td><td className="admin-price">${Number(r.price_usd).toFixed(2)}</td><td><span className={"status status-"+r.status}>{pretty(r.status)}</span></td><td>{new Date(r.updated_at).toLocaleDateString()}</td><td>{r.pdf_path?<span className="pdf-ready">Uploaded</span>:<span className="pdf-missing">Not added</span>}</td><td><div className="admin-actions">{r.status==="published"?<button title="Unpublish" disabled={busy} onClick={()=>changeStatus(r.id,"draft")}><EyeOff size={16}/></button>:<button title="Publish" disabled={busy} onClick={()=>changeStatus(r.id,"published")}><Eye size={16}/></button>}{r.status!=="archived"&&<button title="Archive" disabled={busy} onClick={()=>changeStatus(r.id,"archived")}><Archive size={16}/></button>}</div></td></tr>)}</tbody></table>{loading&&<div className="admin-empty">Loading reports…</div>}{!loading&&filtered.length===0&&<div className="admin-empty">No reports found. Add your first report to get started.</div>}</div>
+   <div className="admin-table-foot">Showing {filtered.length} of {reports.length} reports <span>Maximum 12 reports can be published at once.</span></div>
    </section>
-   <section className="admin-sales-placeholder" id="sales"><div className="sales-icon"><ShoppingBag size={19}/></div><div><h3>Sales analytics will appear here</h3><p>Connect a payment provider and verified webhooks to track orders, revenue and customer downloads.</p></div><span>PAYMENTS NOT CONNECTED</span></section>
-   <footer className="admin-footer">INFOHUB Admin · Preview interface <span>Production authentication and database not connected</span></footer>
+   <section className="admin-sales-placeholder" id="sales"><div className="sales-icon"><ShoppingBag size={19}/></div><div><h3>Sales analytics will appear here</h3><p>Payment gateway and verified webhooks are the next integration.</p></div><span>PAYMENTS NOT CONNECTED</span></section>
+   <footer className="admin-footer">INFOHUB Admin · Connected workspace <span>Report data is stored in your Supabase project</span></footer>
    </div>
   </section>
-  {showForm&&<div className="admin-modal-backdrop" onClick={()=>setShowForm(false)}><form className="admin-modal" onSubmit={addReport} onClick={e=>e.stopPropagation()}><div className="admin-modal-head"><div><span className="admin-kicker">CATALOGUE</span><h2>Add a report</h2></div><button type="button" onClick={()=>setShowForm(false)}><X size={19}/></button></div><label>Report title<input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Global Robotics Market"/></label><label>Industry<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Price (USD)<input type="number" min="1" value={price} onChange={e=>setPrice(e.target.value)}/></label><div className="admin-modal-note">New reports are saved as drafts in this preview. PDF upload and secure storage will be added with the backend.</div><div className="admin-modal-actions"><button type="button" className="cancel-btn" onClick={()=>setShowForm(false)}>Cancel</button><button className="admin-add" type="submit"><Plus size={16}/> Add draft</button></div></form></div>}
+  {showForm&&<div className="admin-modal-backdrop" onClick={()=>!busy&&setShowForm(false)}><form className="admin-modal" onSubmit={addReport} onClick={e=>e.stopPropagation()}><div className="admin-modal-head"><div><span className="admin-kicker">CATALOGUE</span><h2>Add a report</h2></div><button type="button" onClick={()=>setShowForm(false)}><X size={19}/></button></div><label>Report title<input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Global Robotics Market"/></label><label>Industry<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Price (USD)<input type="number" min="1" step="0.01" required value={price} onChange={e=>setPrice(e.target.value)}/></label><label>Short description<textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="What does this report cover?"/></label><label className="admin-file-label">PDF report (optional)<input type="file" accept="application/pdf,.pdf" onChange={e=>setPdf(e.target.files?.[0]||null)}/><small>{pdf?pdf.name:"PDF only · Maximum 50 MB · Stored privately"}</small></label><div className="admin-modal-note">New reports are saved as drafts. Publishing is limited to 12 live reports. PDFs are stored in a private Supabase bucket.</div><div className="admin-modal-actions"><button type="button" className="cancel-btn" disabled={busy} onClick={()=>setShowForm(false)}>Cancel</button><button className="admin-add" type="submit" disabled={busy}><Upload size={16}/> {busy?"Saving…":"Save draft"}</button></div></form></div>}
  </main>;
 }
