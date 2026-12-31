@@ -80,7 +80,17 @@ export default function AdminPage(){
    <div className="admin-table-foot">Showing {filtered.length} of {reports.length} reports <span>Maximum 12 reports can be published at once.</span></div>
    </section>
    <section className="admin-sales-placeholder" id="sales"><div className="sales-icon"><ShoppingBag size={19}/></div><div><h3>Sales analytics will appear here</h3><p>Payment gateway and verified webhooks are the next integration.</p></div><span>PAYMENTS NOT CONNECTED</span></section>
-   <footer className="admin-footer">INFOHUB Admin · Connected workspace <span>Report data is stored in your Supabase project</span></footer>
+     <section className="admin-sales-placeholder" id="sales">
+     ...
+   </section>
+
+   {/* YAHAN SETTINGS KA POORA CODE PASTE KARO */}
+
+   <footer className="admin-footer">
+     INFOHUB Admin · Connected workspace
+     <span>Report data is stored in your Supabase project</span>
+   </footer>
+    <footer className="admin-footer">INFOHUB Admin · Connected workspace <span>Report data is stored in your Supabase project</span></footer>
    </div>
   </section>
   {showForm&&<div className="admin-modal-backdrop" onClick={()=>!busy&&setShowForm(false)}><form className="admin-modal" onSubmit={addReport} onClick={e=>e.stopPropagation()}><div className="admin-modal-head"><div><span className="admin-kicker">CATALOGUE</span><h2>Add a report</h2></div><button type="button" onClick={()=>setShowForm(false)}><X size={19}/></button></div><label>Report title<input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Global Robotics Market"/></label><label>Industry<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Price (USD)<input type="number" min="1" step="0.01" required value={price} onChange={e=>setPrice(e.target.value)}/></label><label>Short description<textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="What does this report cover?"/></label><label className="admin-file-label">PDF report (optional)<input type="file" accept="application/pdf,.pdf" onChange={e=>setPdf(e.target.files?.[0]||null)}/><small>{pdf?pdf.name:"PDF only · Maximum 50 MB · Stored privately"}</small></label><div className="admin-modal-note">New reports are saved as drafts. Publishing is limited to 12 live reports. PDFs are stored in a private Supabase bucket.</div><div className="admin-modal-actions"><button type="button" className="cancel-btn" disabled={busy} onClick={()=>setShowForm(false)}>Cancel</button><button className="admin-add" type="submit" disabled={busy}><Upload size={16}/> {busy?"Saving…":"Save draft"}</button></div></form></div>}
