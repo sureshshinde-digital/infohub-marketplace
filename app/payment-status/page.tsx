@@ -64,7 +64,7 @@ export default function PaymentStatusPage() {
   }, [orderId]);
 
   useEffect(() => { setOrderId(new URLSearchParams(window.location.search).get("order_id") || ""); }, []);
-  useEffect(() => { if (orderId) void verify(); else if (typeof window !== "undefined" && window.location.search) setState("missing"); }, [orderId, verify]);
+  useEffect(() => { if (orderId) void verify(); else setState("missing"); }, [orderId, verify]);
 
   const heading = state === "paid" ? "Payment successful" :
     state === "failed" ? "Payment failed" :
