@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 
 type Delivery = {
   ok?: boolean;
@@ -20,8 +19,7 @@ type Delivery = {
 const endpoint = "https://ncqmobotyjvbqxbuzepy.supabase.co/functions/v1/deliver-report";
 
 export default function PaymentStatusPage() {
-  const params = useSearchParams();
-  const orderId = params.get("order_id") || "";
+  const [orderId, setOrderId] = useState("");
   const [state, setState] = useState<"checking" | "paid" | "failed" | "dropped" | "pending" | "missing">("checking");
   const [delivery, setDelivery] = useState<Delivery | null>(null);
   const [message, setMessage] = useState("");
@@ -65,7 +63,8 @@ export default function PaymentStatusPage() {
     }
   }, [orderId]);
 
-  useEffect(() => { void verify(); }, [verify]);
+  useEffect(() => { setOrderId(new URLSearchParams(window.location.search).get("order_id") || ""); }, []);
+  useEffect(() => { if (orderId) void verify(); else if (typeof window !== "undefined" && window.location.search) setState("missing"); }, [orderId, verify]);
 
   const heading = state === "paid" ? "Payment successful" :
     state === "failed" ? "Payment failed" :
