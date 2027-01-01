@@ -34,7 +34,7 @@ async function getPublishedReport(slug: string): Promise<PublicReport | null> {
 }
 
 function cleanDescription(description: string | null): string {
-  return (description ?? "").trim().replace(/\\s+/g, " ").slice(0, 160);
+  return (description ?? "").trim().replace(/\s+/g, " ").slice(0, 160);
 }
 
 export async function generateMetadata(
