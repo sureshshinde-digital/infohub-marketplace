@@ -132,7 +132,7 @@ export default async function ReportPage(
           </div>
         </article>
 
-        <p className="ih-report-trust-note">Secure checkout is handled through the INFOHUB marketplace payment flow.</p>
+        <p className="ih-report-trust-note">Continue to INFOHUB checkout to place your order.</p>
       </section>
 
       <footer className="ih-report-footer">
