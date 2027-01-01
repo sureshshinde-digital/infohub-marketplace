@@ -73,55 +73,78 @@ export default async function ReportPage(
   const buyUrl = `/infohub.html?buy=${encodeURIComponent(report.slug)}`;
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
-          <Link href="/" className="text-lg font-extrabold tracking-wide text-slate-900">INFOHUB</Link>
-          <Link href="/" className="text-sm font-semibold text-slate-600 transition hover:text-teal-700">← Back to Reports</Link>
+    <main className="ih-report-page">
+      <header className="ih-report-header">
+        <div className="ih-report-header-inner">
+          <Link className="ih-report-brand" href="/infohub.html" aria-label="INFOHUB home">
+            <span className="ih-report-brand-mark">IH</span>
+            <span className="ih-report-brand-name">INFOHUB<small>MARKET RESEARCH</small></span>
+          </Link>
+          <nav className="ih-report-nav" aria-label="Main navigation">
+            <Link href="/infohub.html#industries">10 Categories</Link>
+            <Link href="/infohub.html#reports">Reports</Link>
+            <Link href="/infohub.html#structure">50-Page PDF</Link>
+            <Link href="/infohub.html#custom">Custom Research</Link>
+          </nav>
+          <Link className="ih-report-header-cta" href="/infohub.html#reports">Explore Reports <span>↗</span></Link>
         </div>
       </header>
 
-      <section className="mx-auto w-full max-w-5xl px-5 py-12 sm:py-16">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
-          <span className="inline-flex rounded-full bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800">
-            {report.category}
-          </span>
-
-          <h1 className="mt-6 max-w-4xl text-3xl font-extrabold leading-tight tracking-tight text-slate-950 sm:text-4xl">
-            {report.title}
-          </h1>
-
-          <div className="mt-8 flex flex-wrap items-end justify-between gap-5 border-y border-slate-100 py-6">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Report price</p>
-              <p className="mt-1 text-3xl font-extrabold text-slate-950">
-                {Number.isFinite(price) ? `$${price.toFixed(2)} USD` : "Price unavailable"}
-              </p>
-            </div>
-            <Link
-              href={buyUrl}
-              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-teal-600 px-7 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-100"
-            >
-              Buy Now
-            </Link>
-          </div>
-
-          <div className="mt-8">
-            <h2 className="text-lg font-extrabold text-slate-950">About this report</h2>
-            <p className="mt-3 whitespace-pre-line text-sm leading-8 text-slate-600 sm:text-base">
-              {description}
-            </p>
-          </div>
-
-          <div className="mt-8 rounded-2xl border border-teal-100 bg-teal-50/70 p-4 text-sm font-medium leading-6 text-teal-950">
-            Digital PDF report • Delivered via secure link &amp; email after verified payment
-          </div>
-
-          <div className="mt-8">
-            <Link href="/" className="text-sm font-bold text-teal-700 hover:text-teal-900">← Back to all reports</Link>
-          </div>
+      <section className="ih-report-main">
+        <div className="ih-report-breadcrumb">
+          <Link href="/infohub.html">Home</Link><span>/</span>
+          <Link href="/infohub.html#reports">Research Library</Link><span>/</span>
+          <span className="ih-report-current">Report details</span>
         </div>
+
+        <article className="ih-report-card">
+          <div className="ih-report-card-top">
+            <span className="ih-report-eyebrow"><span /> OFFICIAL INFOHUB RESEARCH REPORT</span>
+            <span className="ih-report-category">{report.category}</span>
+          </div>
+
+          <h1>{report.title}</h1>
+          <p className="ih-report-intro">Global market intelligence and industry research from INFOHUB.</p>
+
+          <div className="ih-report-purchase">
+            <div>
+              <span className="ih-report-price-label">REPORT PRICE</span>
+              <strong>{Number.isFinite(price) ? `$${price.toFixed(2)} USD` : "Price unavailable"}</strong>
+              <span className="ih-report-price-note">One-time purchase • Digital PDF</span>
+            </div>
+            <Link className="ih-report-buy" href={buyUrl}>Buy Now <span>→</span></Link>
+          </div>
+
+          <section className="ih-report-description">
+            <span className="ih-report-section-label">REPORT OVERVIEW</span>
+            <h2>About this report</h2>
+            <p>{description}</p>
+          </section>
+
+          <div className="ih-report-delivery">
+            <span className="ih-report-delivery-icon">✓</span>
+            <div><strong>Digital report delivery</strong><p>PDF access is provided through INFOHUB after successful payment verification.</p></div>
+          </div>
+
+          <div className="ih-report-bottom">
+            <Link href="/infohub.html#reports">← Back to all research reports</Link>
+            <span>INFOHUB · Research. Insights. Better Decisions.</span>
+          </div>
+        </article>
+
+        <p className="ih-report-trust-note">Secure checkout is handled through the INFOHUB marketplace payment flow.</p>
       </section>
+
+      <footer className="ih-report-footer">
+        <div className="ih-report-footer-inner">
+          <Link className="ih-report-brand ih-report-footer-brand" href="/infohub.html">
+            <span className="ih-report-brand-mark">IH</span>
+            <span className="ih-report-brand-name">INFOHUB<small>MARKET RESEARCH</small></span>
+          </Link>
+          <p>Research. Insights. Better Decisions.<br /><span>© {new Date().getFullYear()} Infohub Market Research.</span></p>
+          <Link href="/infohub.html#reports">Explore the library ↗</Link>
+        </div>
+      </footer>
     </main>
   );
 }
